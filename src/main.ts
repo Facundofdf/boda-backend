@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import dns from 'node:dns';
 import { AppModule } from './app.module.js';
+import { FiltroErrores } from './common/errores/filtro-errores.filter.js';
 
 if (!process.env.VERCEL) {
   dns.setServers(['8.8.8.8', '1.1.1.1']);
@@ -21,6 +22,8 @@ async function bootstrap() {
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
+
+  app.useGlobalFilters(new FiltroErrores());
 
   app.use(cookieParser());
 
