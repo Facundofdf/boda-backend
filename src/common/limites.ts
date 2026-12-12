@@ -9,3 +9,5 @@ export const LIMITE_FORMULARIOS = { default: { ttl: 10 * MINUTO, limit: 10 } };
 
 /** POST /autenticacion/login (se usa en el paso 5) */
 export const LIMITE_LOGIN = { default: { ttl: 15 * MINUTO, limit: 5 } };
+
+export const LIMITE_CANCIONES = { default: { ttl: 10 * MINUTO, limit: 30 } };

@@ -31,7 +31,7 @@ Por dirección IP:
 
 | Rutas | Límite |
 |---|---|
-| `POST /canciones`, `POST /confirmaciones` | 10 cada 10 minutos |
+| `POST /canciones`, `POST /confirmaciones` | 30 cada 10 minutos |
 | `POST /autenticacion/login` | 5 cada 15 minutos |
 | Resto | 100 por minuto |
 
