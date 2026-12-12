@@ -3,6 +3,10 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller.js';
 import { CancionesModule } from './canciones/canciones.module.js';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { LimiteSolicitudesGuard } from './common/guards/limite-solicitudes.guard.js';
+import { LIMITE_GENERAL } from './common/limites.js';
 
 @Module({
   imports: [
@@ -13,9 +17,10 @@ import { CancionesModule } from './canciones/canciones.module.js';
         uri: config.getOrThrow<string>('MONGO_URI'),
       }),
     }),
+    ThrottlerModule.forRoot([LIMITE_GENERAL]),
     CancionesModule,
   ],
   controllers: [AppController],
-  providers: [],
+  providers: [{ provide: APP_GUARD, useClass: LimiteSolicitudesGuard }],
 })
 export class AppModule {}
