@@ -8,6 +8,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { LimiteSolicitudesGuard } from './common/guards/limite-solicitudes.guard.js';
 import { LIMITE_GENERAL } from './common/limites.js';
 import { ConfirmacionesModule } from './confirmaciones/confirmaciones.module.js';
+import { AutenticacionModule } from './autenticacion/autenticacion.module.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { ConfirmacionesModule } from './confirmaciones/confirmaciones.module.js'
     ThrottlerModule.forRoot([LIMITE_GENERAL]),
     CancionesModule, 
     ConfirmacionesModule,
+    AutenticacionModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: LimiteSolicitudesGuard }],
