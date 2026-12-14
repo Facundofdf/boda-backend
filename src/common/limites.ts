@@ -4,8 +4,8 @@ const MINUTO = 60_000;
 /** Para todo lo que no tenga un límite propio */
 export const LIMITE_GENERAL = { ttl: MINUTO, limit: 100 };
 
-/** POST /canciones y POST /confirmaciones */
-export const LIMITE_FORMULARIOS = { default: { ttl: 10 * MINUTO, limit: 10 } };
+// POST /confirmaciones */
+export const LIMITE_FORMULARIOS = { default: { ttl: 10 * MINUTO, limit: 30 } };
 
 /** POST /autenticacion/login (se usa en el paso 5) */
 export const LIMITE_LOGIN = { default: { ttl: 15 * MINUTO, limit: 5 } };

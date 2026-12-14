@@ -7,6 +7,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LimiteSolicitudesGuard } from './common/guards/limite-solicitudes.guard.js';
 import { LIMITE_GENERAL } from './common/limites.js';
+import { ConfirmacionesModule } from './confirmaciones/confirmaciones.module.js';
 
 @Module({
   imports: [
@@ -15,10 +16,12 @@ import { LIMITE_GENERAL } from './common/limites.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         uri: config.getOrThrow<string>('MONGO_URI'),
+        serverSelectionTimeoutMS: 5000,
       }),
     }),
     ThrottlerModule.forRoot([LIMITE_GENERAL]),
-    CancionesModule,
+    CancionesModule, 
+    ConfirmacionesModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: LimiteSolicitudesGuard }],

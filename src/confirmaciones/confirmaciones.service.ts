@@ -8,12 +8,12 @@ import { ErrorApi } from '../common/errores/error-api.js';
 import { normalizarNombre } from '../common/utils/normalizar-nombre.js';
 
 const RESTRICCIONES_EN_CERO = {
-        vegetariano: 0,
-        vegano: 0,
-        celiaco: 0,
-        diabetes: 0,
-        alergias: 0
-    };
+    vegetariano: 0,
+    vegano: 0,
+    celiaco: 0,
+    diabetes: 0,
+    alergias: 0
+};
 
 @Injectable()
 export class ConfirmacionesService {
@@ -24,14 +24,14 @@ export class ConfirmacionesService {
 
     async crear(createConfirmacionDto: CreateConfirmacionDto) {
         // Separo el honeypot del resto
-        const { sitioWeb, reemplazar, ...datos} = createConfirmacionDto;
+        const { sitioWeb, reemplazar, ...datos } = createConfirmacionDto;
 
         //Si el campo oculto trae algo, es un bot, preparo la respuesta falsa
-        if(sitioWeb){
+        if (sitioWeb) {
             const ahora = new Date();
-            return { 
+            return {
                 accion: 'creada',
-                confirmacion: { _id: new Types.ObjectId(), ...datos, createdAt: ahora, updatedAt: ahora},
+                confirmacion: { _id: new Types.ObjectId(), ...datos, createdAt: ahora, updatedAt: ahora },
             };
         }
 
@@ -40,11 +40,40 @@ export class ConfirmacionesService {
 
         const confirmacion = this.prepararDatos(datos);
         this.validarContadores(confirmacion);
+
+        // Confirmacion de nombre + telefono
+        const filtro = { nombreNormalizado: confirmacion.nombreNormalizado, telefono: confirmacion.telefono };
+        const existente = await this.confirmacionModel.findOne(filtro);
+
+        if (existente) {
+            //Existe y el invitado todavia no elegio actualizar.
+            if (reemplazar !== true) {
+                throw this.errorDuplicado(existente);
+            }
+
+            //Eligio actualizar
+            existente.set(confirmacion);
+            await existente.save();
+            return { accion: 'actualizada', confirmacion: existente };
+        }
+
+        //No existe, por lo tanto se crea.
+        try {
+            const confirmacionCreada = await this.confirmacionModel.create(confirmacion);
+            return { accion: 'creada', confirmacion: confirmacionCreada };
+        } catch (error) {
+            if ((error as { code?: number }).code === 11000) {
+                const ERROR_11000 = await this.confirmacionModel.findOne(filtro);
+                if (ERROR_11000) throw this.errorDuplicado(ERROR_11000);
+            }
+            throw error;
+        }
+
     }
 
     private validarPlazo() {
         const fechaLimite = new Date(this.config.getOrThrow<string>('FECHA_LIMITE_CONFIRMACION'));
-        if(new Date() >= fechaLimite) {
+        if (new Date() >= fechaLimite) {
             throw new ErrorApi(
                 HttpStatus.FORBIDDEN,
                 'PLAZO_VENCIDO',
@@ -57,11 +86,11 @@ export class ConfirmacionesService {
         let cantidadPersonas = 0;
         let restricciones = { ...RESTRICCIONES_EN_CERO };
         let detalleAlergias: string | undefined = undefined;
-        
-        if(datos.asiste){
+
+        if (datos.asiste) {
             cantidadPersonas = datos.cantidadPersonas ?? 1;
             restricciones = { ...RESTRICCIONES_EN_CERO, ...datos.restricciones };
-            if(restricciones.alergias > 0){
+            if (restricciones.alergias > 0) {
                 detalleAlergias = datos.detalleAlergias;
             }
         }
@@ -80,16 +109,16 @@ export class ConfirmacionesService {
     }
 
     private validarContadores(confirmacion: { cantidadPersonas: number; restricciones: Record<string, number> }) {
-        const errores: string[] = []; 
+        const errores: string[] = [];
         for (const [restriccion, cantidad] of Object.entries(confirmacion.restricciones)) {
-            if(cantidad > confirmacion.cantidadPersonas) {
+            if (cantidad > confirmacion.cantidadPersonas) {
                 errores.push(
                     `Indicaste ${cantidad} personas con restricción "${restriccion}", pero son ${confirmacion.cantidadPersonas} en total.`,
                 );
             }
         }
 
-        if(errores.length > 0) {
+        if (errores.length > 0) {
             throw new ErrorApi(
                 HttpStatus.BAD_REQUEST,
                 'DATOS_INVALIDOS',
@@ -97,5 +126,21 @@ export class ConfirmacionesService {
                 { detalles: errores },
             );
         }
+    }
+
+    private errorDuplicado(existente: Confirmacion) {
+        return new ErrorApi(
+            HttpStatus.CONFLICT,
+            'CONFIRMACION_DUPLICADA',
+            `Ya existe una confirmación a nombre de ${existente.nombre} con ese teléfono.`,
+            {
+                confirmacionExistente: {
+                    nombre: existente.nombre,
+                    apellidoOGrupo: existente.apellidoOGrupo,
+                    asiste: existente.asiste,
+                    cantidadPersonas: existente.cantidadPersonas,
+                },
+            },
+        );
     }
 }
