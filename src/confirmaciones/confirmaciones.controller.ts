@@ -1,5 +1,5 @@
 import { Body, Controller, HttpStatus, Post, Res } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { LimiteEnvios } from '../common/decorators/limite-envios.decorator.js';
 import { LIMITE_FORMULARIOS } from '../common/limites.js';
 import { ConfirmacionesService } from './confirmaciones.service.js';
 import { CreateConfirmacionDto } from './dto/crear-confirmacion.dto.js';
@@ -10,7 +10,7 @@ export class ConfirmacionesController {
     constructor(private readonly confirmacionesService: ConfirmacionesService) { }
 
     @Post()
-    @Throttle(LIMITE_FORMULARIOS)
+    @LimiteEnvios(LIMITE_FORMULARIOS)
     async crear(
         @Body() createConfirmacionDto: CreateConfirmacionDto,
         @Res({ passthrough: true }) res: Response,

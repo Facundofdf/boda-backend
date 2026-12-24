@@ -3,7 +3,7 @@ import { AdminToken, AutenticacionService } from './autenticacion.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { LIMITE_LOGIN } from '../common/limites.js';
 import type { Response } from 'express';
-import { Throttle } from '@nestjs/throttler';
+import { LimiteEnvios } from '../common/decorators/limite-envios.decorator.js';
 import { AuthGuard } from '../common/guards/auth.guard.js';
 
 const OPCIONES_COOKIE = {
@@ -18,7 +18,7 @@ export class AutenticacionController {
     constructor(private readonly autenticacionService: AutenticacionService) { }
 
     @Post('login')
-    @Throttle(LIMITE_LOGIN)
+    @LimiteEnvios(LIMITE_LOGIN)
     @HttpCode(HttpStatus.OK)
     async login(
         @Body() loginDto: LoginDto,
