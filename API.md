@@ -31,9 +31,14 @@ Por dirección IP:
 
 | Rutas | Límite |
 |---|---|
-| `POST /canciones`, `POST /confirmaciones` | 30 cada 10 minutos |
+| `POST /confirmaciones` | 20 cada 10 minutos |
+| `POST /canciones` | 30 cada 10 minutos |
 | `POST /autenticacion/login` | 5 cada 15 minutos |
 | Resto | 100 por minuto |
+
+- Cada ruta tiene su propio contador (bloquearse en canciones no afecta a confirmaciones).
+- Cuentan **todos** los envíos, también los que fallan por validación (`400`) o duplicado (`409`).
+- Los contadores viven en memoria: en producción el límite es aproximado.
 
 Al superarlo: `429` con código `DEMASIADAS_SOLICITUDES`.
 
@@ -193,6 +198,8 @@ Sugerir una canción.
 
 **Errores**: `400 DATOS_INVALIDOS`, `429 DEMASIADAS_SOLICITUDES`.
 
+> **Varias canciones**: para sugerir más de una, se envía **una por request**. El front, después de cada envío, pregunta "¿Querés sugerir otra?" y deja cargado el nombre.
+
 > **Honeypot**: si `sitioWeb` viene con texto, el back responde `201` como si todo estuviera bien, **pero no guarda nada**. Así el bot no se entera de que fue detectado.
 
 ---
@@ -342,39 +349,51 @@ Todas requieren la cookie de sesión. Sin sesión: `401 NO_AUTENTICADO`.
 ```
 
 - Solo cuentan las confirmaciones que asisten.
-- `normalEstimado` = personas − suma de todos los contadores. Si alguien suma en dos contadores, el número real de menús normales puede ser un poco mayor.
+- `normalEstimado` = cantidad de **menús normales** (personas sin ninguna restricción) = personas que asisten − suma de los 5 contadores. Ejemplo: 16 personas y 7 con restricciones → 9 menús normales + 7 especiales.
+- Es "estimado" porque si una persona suma en dos contadores (ej. celíaca y diabética), cuenta dos veces en los especiales: el número real de menús normales puede ser un poco **mayor**, nunca menor. Nunca es negativo.
 
 ### `POST /admin/confirmaciones`
 
 Agregar una confirmación desde el panel.
 
-**Body**: igual que `POST /confirmaciones`, **sin** `reemplazar` ni `sitioWeb`.
+**Body**: igual que `POST /confirmaciones`. Si vienen `reemplazar` o `sitioWeb`, se ignoran.
 
 **201**: la Confirmación creada.
 
 **Errores**: `400 DATOS_INVALIDOS`, `409 CONFIRMACION_DUPLICADA` (el admin edita la existente).
 
-### `PATCH /admin/confirmaciones/:id`
+### `PUT /admin/confirmaciones/:id`
 
-Modificar una confirmación. Se envían **solo los campos que cambian**; mismas reglas que al crear.
+Reemplazar **todos** los datos de una confirmación. El panel edita con el mismo formulario de la página, precargado, y envía **el formulario completo** (no solo lo que cambió). Mismas reglas y validaciones que `POST /confirmaciones`; no aplica la fecha límite.
 
 ```json
-{ "cantidadPersonas": 3, "restricciones": { "vegetariano": 1, "vegano": 0, "celiaco": 0, "diabetes": 0, "alergias": 0 } }
+{
+  "nombre": "María",
+  "apellidoOGrupo": "Familia Fernández",
+  "telefono": "11 2345-6789",
+  "asiste": true,
+  "cantidadPersonas": 3,
+  "restricciones": { "vegetariano": 1, "vegano": 0, "celiaco": 0, "diabetes": 0, "alergias": 0 },
+  "mensaje": "¡Felicidades!"
+}
 ```
+
+- Los campos opcionales que no se envían quedan **borrados** (ej. si antes tenía `mensaje` y ahora no viene, se elimina).
+- Se mantienen el `_id` y el `createdAt`; cambia el `updatedAt`.
 
 **200**: la Confirmación actualizada.
 
-**Errores**: `400 DATOS_INVALIDOS`, `404 NO_ENCONTRADO`, `409 CONFIRMACION_DUPLICADA` (si el cambio de nombre o teléfono choca con otra).
+**Errores**: `400 DATOS_INVALIDOS`, `404 NO_ENCONTRADO` (también si el id tiene un formato inválido), `409 CONFIRMACION_DUPLICADA` (si el nuevo nombre + teléfono coincide con **otra** confirmación).
 
 ### `DELETE /admin/confirmaciones/:id`
 
-**204** (sin contenido).
-**Errores**: `404 NO_ENCONTRADO`.
+**204** (sin contenido). No se puede deshacer: el panel pide confirmación antes.
+**Errores**: `404 NO_ENCONTRADO` (también si el id tiene un formato inválido).
 
 ### `DELETE /admin/canciones/:id`
 
 **204** (sin contenido).
-**Errores**: `404 NO_ENCONTRADO`.
+**Errores**: `404 NO_ENCONTRADO` (también si el id tiene un formato inválido).
 
 ---
 
@@ -392,6 +411,6 @@ Modificar una confirmación. Se envían **solo los campos que cambian**; mismas 
 | GET | `/admin/canciones` | Admin | 200 |
 | GET | `/admin/resumen` | Admin | 200 |
 | POST | `/admin/confirmaciones` | Admin | 201 |
-| PATCH | `/admin/confirmaciones/:id` | Admin | 200 |
+| PUT | `/admin/confirmaciones/:id` | Admin | 200 |
 | DELETE | `/admin/confirmaciones/:id` | Admin | 204 |
 | DELETE | `/admin/canciones/:id` | Admin | 204 |
