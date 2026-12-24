@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { isValidObjectId, Model, Types } from 'mongoose';
 import { Confirmacion } from './entities/confirmacion.entity.js';
 import { CreateConfirmacionDto } from './dto/crear-confirmacion.dto.js';
 import { ConfigService } from '@nestjs/config';
@@ -57,18 +57,8 @@ export class ConfirmacionesService {
             return { accion: 'actualizada', confirmacion: existente };
         }
 
-        //No existe, por lo tanto se crea.
-        try {
-            const confirmacionCreada = await this.confirmacionModel.create(confirmacion);
-            return { accion: 'creada', confirmacion: confirmacionCreada };
-        } catch (error) {
-            if ((error as { code?: number }).code === 11000) {
-                const ERROR_11000 = await this.confirmacionModel.findOne(filtro);
-                if (ERROR_11000) throw this.errorDuplicado(ERROR_11000);
-            }
-            throw error;
-        }
-
+        // No existe, por lo tanto se crea
+        return { accion: 'creada', confirmacion: await this.guardarNueva(confirmacion) };
     }
 
     private validarPlazo() {
@@ -142,5 +132,74 @@ export class ConfirmacionesService {
                 },
             },
         );
+    }
+
+    // ---------- Métodos del admin ----------
+
+    async listar() {
+        return await this.confirmacionModel.find().sort({ createdAt: -1 });
+    }
+
+    async crearAdmin(dto: CreateConfirmacionDto) {
+        const { sitioWeb: _sitioWeb, reemplazar: _reemplazar, ...datos } = dto;
+        const confirmacion = this.prepararDatos(datos);
+        this.validarContadores(confirmacion);
+
+        const existente = await this.confirmacionModel.findOne({
+            nombreNormalizado: confirmacion.nombreNormalizado,
+            telefono: confirmacion.telefono,
+        });
+        if (existente) throw this.errorDuplicado(existente);
+        return await this.guardarNueva(confirmacion);
+    }
+
+    async reemplazarAdmin(id: string, dto: CreateConfirmacionDto) {
+        const existente = await this.buscarPorIdOFallar(id);
+
+        const { sitioWeb: _sitioWeb, reemplazar: _reemplazar, ...datos } = dto;
+        const confirmacion = this.prepararDatos(datos);
+        this.validarContadores(confirmacion);
+
+        const otra = await this.confirmacionModel.findOne({
+            nombreNormalizado: confirmacion.nombreNormalizado,
+            telefono: confirmacion.telefono,
+            _id: { $ne: existente._id },
+        });
+        if (otra) throw this.errorDuplicado(otra);
+
+        existente.set(confirmacion);
+        await existente.save();
+        return existente;
+    }
+
+    async eliminar(id: string) {
+        const confirmacion = await this.buscarPorIdOFallar(id);
+        await confirmacion.deleteOne();
+    }
+
+    // ---------- Metodos ayudantes privados ----------
+    private async guardarNueva(confirmacion: Confirmacion) {
+        try {
+            return await this.confirmacionModel.create(confirmacion);
+        } catch (error) {
+            if ((error as { code?: number }).code === 11000) {
+                const otra = await this.confirmacionModel.findOne({
+                    nombreNormalizado: confirmacion.nombreNormalizado,
+                    telefono: confirmacion.telefono,
+                });
+                if (otra) throw this.errorDuplicado(otra);
+            }
+            throw error;
+        }
+    }
+
+    /** Devuelve la confirmación o lanza 404 (también si el id tiene un formato inválido) */
+    private async buscarPorIdOFallar(id: string) {
+        const noEncontrada = new ErrorApi(HttpStatus.NOT_FOUND, 'NO_ENCONTRADO', 'No se encontró la confirmación.');
+        if (!isValidObjectId(id)) throw noEncontrada;
+
+        const confirmacion = await this.confirmacionModel.findById(id);
+        if (!confirmacion) throw noEncontrada;
+        return confirmacion;
     }
 }
