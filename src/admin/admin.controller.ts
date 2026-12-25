@@ -4,8 +4,12 @@ import { ConfirmacionesService } from '../confirmaciones/confirmaciones.service.
 import { CancionesService } from '../canciones/canciones.service.js';
 import { AdminService } from './admin.service.js';
 import { CreateConfirmacionDto } from '../confirmaciones/dto/crear-confirmacion.dto.js';
+import { Roles } from '../common/decorators/roles.decorator.js';
+import { RolesGuard } from '../common/guards/roles.guard.js';
+import { Rol } from '../usuarios/entities/usuario.entity.js';
 
-@UseGuards(AuthGuard)
+@UseGuards(AuthGuard, RolesGuard)
+@Roles(Rol.SUPERADMIN)
 @Controller('admin')
 export class AdminController {
     constructor(

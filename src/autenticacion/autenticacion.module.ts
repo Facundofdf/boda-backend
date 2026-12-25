@@ -3,9 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { AutenticacionController } from './autenticacion.controller.js';
 import { AutenticacionService } from './autenticacion.service.js';
+import { UsuariosModule } from '../usuarios/usuarios.module.js';
 
 @Module({
     imports: [
+        UsuariosModule,
         JwtModule.registerAsync({ //Configuramos la herramienta para crear y verificar tokens
             global: true, //Disponible para todos los modulos
             inject: [ConfigService],

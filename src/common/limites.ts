@@ -16,4 +16,4 @@ export const LIMITE_FORMULARIOS: Limite = { ttl: 10 * MINUTO, limit: 20 };
 export const LIMITE_CANCIONES: Limite = { ttl: 10 * MINUTO, limit: 30 };
 
 /** POST /autenticacion/login */
-export const LIMITE_LOGIN: Limite = { ttl: 15 * MINUTO, limit: 5 };
+export const LIMITE_LOGIN: Limite = { ttl: 15 * MINUTO, limit: 15 };

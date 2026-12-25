@@ -7,7 +7,9 @@ import { ErrorApi } from './error-api.js';
 const CODIGO_POR_ESTADO: Partial<Record<number, CodigoError>> = {
     [HttpStatus.BAD_REQUEST]: 'DATOS_INVALIDOS',
     [HttpStatus.UNAUTHORIZED]: 'NO_AUTENTICADO',
+    [HttpStatus.FORBIDDEN]: 'SIN_PERMISO',
     [HttpStatus.NOT_FOUND]: 'NO_ENCONTRADO',
+    [HttpStatus.CONFLICT]: 'CONFLICTO',
     [HttpStatus.TOO_MANY_REQUESTS]: 'DEMASIADAS_SOLICITUDES',
 };
 
@@ -17,6 +19,8 @@ const MENSAJE_POR_CODIGO: Partial<Record<CodigoError, string>> = {
     NO_ENCONTRADO: 'No se encontró lo que buscabas.',
     DEMASIADAS_SOLICITUDES: 'Hiciste muchos envíos seguidos. Esperá unos minutos y volvé a intentar.',
     ERROR_INTERNO: 'Ocurrió un error inesperado. Intentá de nuevo más tarde.',
+    SIN_PERMISO: 'No tenés permiso para realizar esta acción.',
+    CONFLICTO: 'Ya existe un registro con esos datos.',
 };
 
 /**
