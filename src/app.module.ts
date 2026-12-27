@@ -8,6 +8,7 @@ import { LimiteSolicitudesGuard } from './common/guards/limite-solicitudes.guard
 import { ConfirmacionesModule } from './confirmaciones/confirmaciones.module.js';
 import { AutenticacionModule } from './autenticacion/autenticacion.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { BodasModule } from './bodas/bodas.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AdminModule } from './admin/admin.module.js';
     ConfirmacionesModule,
     AutenticacionModule,
     AdminModule,
+    BodasModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: LimiteSolicitudesGuard }],

@@ -43,7 +43,7 @@ export class BodasService {
     }
 
     /** Gestión (PUT): reemplaza toda la configuración. No toca slug ni estado (el DTO no los acepta) */
-    private async reemplazarConfiguracion(id: string, dto: ConfiguracionBodaDto) {
+    async reemplazarConfiguracion(id: string, dto: ConfiguracionBodaDto) {
         const boda = await this.buscarPorIdOFallar(id);
         boda.set(dto);
         await boda.save();
