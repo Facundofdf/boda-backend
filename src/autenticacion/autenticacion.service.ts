@@ -2,11 +2,13 @@ import bcrypt from 'bcryptjs';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ErrorApi } from '../common/errores/error-api.js';
-import type { Rol } from '../usuarios/entities/usuario.entity.js';
+import { Rol } from '../usuarios/entities/usuario.entity.js';
 import { UsuariosService } from '../usuarios/usuarios.service.js';
 import { CambiarPasswordDto } from './dto/cambiar-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import type { TokenPayload } from './token-payload.js';
+import { BodasService } from '../bodas/bodas.service.js';
+import { EstadoBoda } from '../bodas/entities/boda.entity.js';
 
 /** Lo mínimo de un usuario que se necesita para responder (sin contraseña) */
 interface DatosUsuario {
@@ -23,6 +25,7 @@ export class AutenticacionService {
     constructor(
         private readonly jwtService: JwtService,
         private readonly usuariosService: UsuariosService,
+        private readonly bodasService: BodasService,
     ) { }
 
     async login(loginDto: LoginDto) {
@@ -42,12 +45,14 @@ export class AutenticacionService {
             throw new ErrorApi(HttpStatus.FORBIDDEN, 'SIN_PERMISO', 'Tu cuenta está deshabilitada. Contactá al administrador.');
         }
 
+        const slug = await this.verificarBoda(usuario);
+
         const { token, vence } = await this.generarToken({
             sub: String(usuario._id),
             rol: usuario.rol,
             bodaId: usuario.bodaId ? String(usuario.bodaId) : undefined,
         });
-        return { token, vence, usuario: this.datosPublicos(usuario) };
+        return { token, vence, usuario: this.datosPublicos(usuario, slug) };
     }
 
     // El AuthGuard ya validó el token. Se revisa que el usuario siga existiendo y activo (como en TP2)
@@ -56,7 +61,8 @@ export class AutenticacionService {
         if (!usuario || !usuario.activo) {
             throw new ErrorApi(HttpStatus.UNAUTHORIZED, 'NO_AUTENTICADO', 'Tu sesión ya no es válida. Volvé a iniciar sesión.');
         }
-        return { usuario: this.datosPublicos(usuario), vence: new Date(payload.exp! * 1000).toISOString() };
+        const slug = await this.verificarBoda(usuario);
+        return { usuario: this.datosPublicos(usuario, slug), vence: new Date(payload.exp! * 1000).toISOString() };
     }
 
     async cambiarPassword(payload: TokenPayload, dto: CambiarPasswordDto) {
@@ -81,7 +87,7 @@ export class AutenticacionService {
     }
 
     // Lo que el front necesita saber del usuario (nunca la contraseña)
-    private datosPublicos(usuario: DatosUsuario) {
+    private datosPublicos(usuario: DatosUsuario, slug?: string) {
         return {
             id: String(usuario._id),
             email: usuario.email,
@@ -89,6 +95,25 @@ export class AutenticacionService {
             rol: usuario.rol,
             bodaId: usuario.bodaId ? String(usuario.bodaId) : undefined,
             debeCambiarPassword: usuario.debeCambiarPassword,
+            slug,
         };
+    }
+
+    /**
+     * Para novios: devuelve el slug de su boda, o corta con 403 si la boda fue suspendida (o ya no existe).
+     * Para el superadmin no hay boda: devuelve undefined.
+     */
+    private async verificarBoda(usuario: { rol: Rol; bodaId?: unknown }) {
+        if (usuario.rol !== Rol.NOVIOS) return undefined;
+
+        const boda = await this.bodasService.buscarPorIdOFallar(String(usuario.bodaId)).catch(() => null);
+        if (!boda || boda.estado === EstadoBoda.SUSPENDIDA) {
+            throw new ErrorApi(
+                HttpStatus.FORBIDDEN,
+                'SIN_PERMISO',
+                'El acceso a esta invitación está suspendido. Contactá al administrador.',
+            );
+        }
+        return boda.slug;
     }
 }
