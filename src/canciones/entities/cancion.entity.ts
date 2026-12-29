@@ -1,11 +1,19 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
+import { Schema as MongooseSchema, Types } from 'mongoose';
 
 @Schema({ 
-    timestamps: {createdAt: true, updatedAt: false},
+    timestamps: { createdAt: true, updatedAt: false },
     versionKey: false,
     collection: 'canciones'    
 })
 export class Cancion {
+    @Prop({
+        type: MongooseSchema.Types.ObjectId,
+        ref: 'Boda',
+        required: true,
+    })
+    bodaId: Types.ObjectId;
+
     @Prop({
         required: true,
         minLength: 2,
@@ -38,3 +46,6 @@ export class Cancion {
 }
 
 export const CancionSchema = SchemaFactory.createForClass(Cancion);
+
+// Para listar rápido las canciones de una boda, de la más nueva a la más vieja
+CancionSchema.index({ bodaId: 1, createdAt: -1 });

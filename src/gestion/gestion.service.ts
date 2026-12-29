@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Types } from 'mongoose';
 import { CancionesService } from '../canciones/canciones.service.js';
 import { ConfirmacionesService } from '../confirmaciones/confirmaciones.service.js';
 
@@ -6,17 +7,17 @@ import { ConfirmacionesService } from '../confirmaciones/confirmaciones.service.
 const RESTRICCIONES = ['vegetariano', 'vegano', 'celiaco', 'diabetes', 'alergias'] as const;
 
 @Injectable()
-export class AdminService {
+export class GestionService {
     constructor(
         private readonly confirmacionesService: ConfirmacionesService,
         private readonly cancionesService: CancionesService,
     ) { }
 
-    /** Totales para el panel: quiénes asisten, cuántas personas y cuántos menús de cada tipo */
-    async resumen() {
-        // 1. Traigo los datos (una consulta después de la otra)
-        const confirmaciones = await this.confirmacionesService.listar();
-        const canciones = await this.cancionesService.listar();
+    /** Totales de UNA boda para el panel: quiénes asisten, cuántas personas y cuántos menús de cada tipo */
+    async resumen(bodaId: Types.ObjectId) {
+        // 1. Traigo los datos de esa boda (una consulta después de la otra)
+        const confirmaciones = await this.confirmacionesService.listar(bodaId);
+        const canciones = await this.cancionesService.listar(bodaId);
 
         // 2. Todo arranca en 0, con la forma del contrato
         const resumen = {

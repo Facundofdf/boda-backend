@@ -1,7 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model, Types } from 'mongoose';
+import { BodasService } from '../bodas/bodas.service.js';
+import { PlazoConfirmacion } from '../bodas/entities/boda.entity.js';
 import { ErrorApi } from '../common/errores/error-api.js';
 import { normalizarNombre } from '../common/utils/normalizar-nombre.js';
 import { CreateConfirmacionDto } from './dto/crear-confirmacion.dto.js';
@@ -15,14 +16,14 @@ const NOMBRES_RESTRICCIONES = ['vegetariano', 'vegano', 'celiaco', 'diabetes', '
 export class ConfirmacionesService {
     constructor(
         @InjectModel(Confirmacion.name) private readonly confirmacionModel: Model<Confirmacion>,
-        private readonly config: ConfigService,
+        private readonly bodasService: BodasService,
     ) { }
 
     // =====================================================================
-    // Ruta pública: POST /confirmaciones
+    // Ruta pública: POST /bodas/:slug/confirmaciones
     // =====================================================================
 
-    async crear(dto: CreateConfirmacionDto) {
+    async crear(slug: string, dto: CreateConfirmacionDto) {
         // a) Honeypot: si el campo oculto trae algo, es un bot.
         //    Se responde como si se hubiera guardado, pero no se guarda nada.
         let esUnBot = false;
@@ -48,17 +49,29 @@ export class ConfirmacionesService {
             return respuestaFalsa;
         }
 
-        // b) Fecha límite: si ya pasó, corta acá con un 403
-        this.validarPlazo();
+        // b) La boda: si no existe o no está activa, buscarActivaPorSlug lanza un 404
+        const boda = await this.bodasService.buscarActivaPorSlug(slug);
 
-        // c) Datos listos para guardar
-        const confirmacion = this.prepararDatos(dto);
+        // c) Si los novios apagaron la sección de confirmar asistencia, no se aceptan confirmaciones
+        if (boda.secciones.confirmar === false) {
+            throw new ErrorApi(
+                HttpStatus.FORBIDDEN,
+                'SIN_PERMISO',
+                'Esta invitación no está recibiendo confirmaciones.',
+            );
+        }
 
-        // d) Ningún contador puede superar la cantidad de personas
+        // d) Fecha límite DE ESTA BODA: si ya pasó, corta acá con un 403
+        this.validarPlazo(boda.confirmacion);
+
+        // e) Datos listos para guardar (con la boda a la que pertenecen)
+        const confirmacion = this.prepararDatos(boda._id, dto);
+
+        // f) Ningún contador puede superar la cantidad de personas
         this.validarContadores(confirmacion);
 
-        // e) ¿Ya existe una confirmación con este nombre + teléfono?
-        const existente = await this.buscarPorNombreYTelefono(confirmacion.nombreNormalizado, confirmacion.telefono);
+        // g) ¿Ya existe, EN ESTA BODA, una confirmación con este nombre + teléfono?
+        const existente = await this.buscarPorNombreYTelefono(confirmacion);
 
         if (existente !== null) {
             // Existe, y el invitado todavía no eligió "Actualizar": 409 para que el front muestre el modal
@@ -77,7 +90,7 @@ export class ConfirmacionesService {
             return respuestaActualizada;
         }
 
-        // f) No existe: se crea
+        // h) No existe: se crea
         const nueva = await this.guardarNueva(confirmacion);
 
         const respuestaCreada = {
@@ -88,24 +101,29 @@ export class ConfirmacionesService {
     }
 
     // =====================================================================
-    // Métodos del admin
+    // Gestión (novios y superadmin): siempre dentro de UNA boda.
+    // El controller ya verificó que la boda existe y pasa su _id.
     // =====================================================================
 
-    /** Todas las confirmaciones, de la más nueva a la más vieja */
-    async listar() {
-        const consulta = this.confirmacionModel.find();
+    /** Las confirmaciones de una boda, de la más nueva a la más vieja */
+    async listar(bodaId: Types.ObjectId) {
+        const filtro = {
+            bodaId: bodaId,
+        };
+
+        const consulta = this.confirmacionModel.find(filtro);
         consulta.sort({ createdAt: -1 }); // -1 = las más recientes primero
         const confirmaciones = await consulta;
 
         return confirmaciones;
     }
 
-    /** Como crear(), pero sin honeypot ni fecha límite. Si ya existe, 409 (el admin edita la existente) */
-    async crearAdmin(dto: CreateConfirmacionDto) {
-        const confirmacion = this.prepararDatos(dto);
+    /** Como crear(), pero sin honeypot, sin fecha límite y sin mirar las secciones. Si ya existe, 409 */
+    async crearAdmin(bodaId: Types.ObjectId, dto: CreateConfirmacionDto) {
+        const confirmacion = this.prepararDatos(bodaId, dto);
         this.validarContadores(confirmacion);
 
-        const existente = await this.buscarPorNombreYTelefono(confirmacion.nombreNormalizado, confirmacion.telefono);
+        const existente = await this.buscarPorNombreYTelefono(confirmacion);
         if (existente !== null) {
             throw this.errorDuplicado(existente);
         }
@@ -114,16 +132,17 @@ export class ConfirmacionesService {
         return nueva;
     }
 
-    /** PUT: reemplaza todos los datos de una confirmación (mismo _id y createdAt) */
-    async reemplazarAdmin(id: string, dto: CreateConfirmacionDto) {
-        const existente = await this.buscarPorIdOFallar(id);
+    /** PUT: reemplaza todos los datos de una confirmación de esa boda (mismo _id y createdAt) */
+    async reemplazarAdmin(bodaId: Types.ObjectId, id: string, dto: CreateConfirmacionDto) {
+        const existente = await this.buscarPorIdOFallar(bodaId, id);
 
-        const confirmacion = this.prepararDatos(dto);
+        const confirmacion = this.prepararDatos(bodaId, dto);
         this.validarContadores(confirmacion);
 
-        // Si cambió el nombre o el teléfono, puede chocar con OTRA confirmación.
+        // Si cambió el nombre o el teléfono, puede chocar con OTRA confirmación de la misma boda.
         // $ne = "distinto de": se busca una con el mismo nombre + teléfono, pero que NO sea esta.
         const filtro = {
+            bodaId: bodaId,
             nombreNormalizado: confirmacion.nombreNormalizado,
             telefono: confirmacion.telefono,
             _id: { $ne: existente._id },
@@ -138,8 +157,8 @@ export class ConfirmacionesService {
         return existente;
     }
 
-    async eliminar(id: string) {
-        const confirmacion = await this.buscarPorIdOFallar(id);
+    async eliminar(bodaId: Types.ObjectId, id: string) {
+        const confirmacion = await this.buscarPorIdOFallar(bodaId, id);
         await confirmacion.deleteOne();
     }
 
@@ -147,12 +166,18 @@ export class ConfirmacionesService {
     // Ayudantes privados
     // =====================================================================
 
-    /** Lanza PLAZO_VENCIDO si ya pasó la fecha límite para confirmar */
-    private validarPlazo() {
-        const textoFechaLimite = this.config.getOrThrow<string>('FECHA_LIMITE_CONFIRMACION');
-        const fechaLimite = new Date(textoFechaLimite);
-        const ahora = new Date();
+    /** Lanza PLAZO_VENCIDO si la boda tiene fecha límite y ya pasó. Sin fecha límite, no hay plazo */
+    private validarPlazo(plazo: PlazoConfirmacion | undefined) {
+        if (plazo === undefined) {
+            return;
+        }
 
+        const fechaLimite = plazo.fechaLimite;
+        if (fechaLimite === undefined || fechaLimite === null) {
+            return;
+        }
+
+        const ahora = new Date();
         if (ahora >= fechaLimite) {
             throw new ErrorApi(
                 HttpStatus.FORBIDDEN,
@@ -163,7 +188,7 @@ export class ConfirmacionesService {
     }
 
     /** Deja los datos del formulario listos para guardar (con todos los campos, aunque algunos sean undefined) */
-    private prepararDatos(dto: CreateConfirmacionDto): Confirmacion {
+    private prepararDatos(bodaId: Types.ObjectId, dto: CreateConfirmacionDto): Confirmacion {
         // Valores para cuando NO asiste
         let cantidadPersonas = 0;
         let restricciones = this.completarRestricciones(undefined);
@@ -187,6 +212,7 @@ export class ConfirmacionesService {
         }
 
         const datos: Confirmacion = {
+            bodaId: bodaId,
             nombre: dto.nombre,
             apellidoOGrupo: dto.apellidoOGrupo,
             telefono: dto.telefono,
@@ -247,14 +273,15 @@ export class ConfirmacionesService {
         }
     }
 
-    /** Busca una confirmación por nombre normalizado + teléfono (devuelve null si no hay) */
-    private async buscarPorNombreYTelefono(nombreNormalizado: string, telefono: string) {
+    /** Busca, en la misma boda, una confirmación con el mismo nombre normalizado + teléfono (null si no hay) */
+    private async buscarPorNombreYTelefono(confirmacion: Confirmacion) {
         const filtro = {
-            nombreNormalizado: nombreNormalizado,
-            telefono: telefono,
+            bodaId: confirmacion.bodaId,
+            nombreNormalizado: confirmacion.nombreNormalizado,
+            telefono: confirmacion.telefono,
         };
-        const confirmacion = await this.confirmacionModel.findOne(filtro);
-        return confirmacion;
+        const encontrada = await this.confirmacionModel.findOne(filtro);
+        return encontrada;
     }
 
     /** Crea la confirmación. Si dos envíos llegan juntos, el segundo choca con el índice único (código 11000) → 409 */
@@ -267,7 +294,7 @@ export class ConfirmacionesService {
             const errorDeMongo = error as { code?: number };
 
             if (errorDeMongo.code === 11000) {
-                const otra = await this.buscarPorNombreYTelefono(confirmacion.nombreNormalizado, confirmacion.telefono);
+                const otra = await this.buscarPorNombreYTelefono(confirmacion);
                 if (otra !== null) {
                     throw this.errorDuplicado(otra);
                 }
@@ -278,15 +305,20 @@ export class ConfirmacionesService {
         }
     }
 
-    /** Devuelve la confirmación, o lanza 404 (también si el id tiene un formato inválido) */
-    private async buscarPorIdOFallar(id: string) {
+    /** Devuelve la confirmación de ESA boda, o lanza 404 (también si el id tiene un formato inválido) */
+    private async buscarPorIdOFallar(bodaId: Types.ObjectId, id: string) {
         const noEncontrada = new ErrorApi(HttpStatus.NOT_FOUND, 'NO_ENCONTRADO', 'No se encontró la confirmación.');
 
         if (!isValidObjectId(id)) {
             throw noEncontrada;
         }
 
-        const confirmacion = await this.confirmacionModel.findById(id);
+        // Por id Y por boda: una confirmación de otra boda responde 404, como si no existiera
+        const filtro = {
+            _id: id,
+            bodaId: bodaId,
+        };
+        const confirmacion = await this.confirmacionModel.findOne(filtro);
         if (confirmacion === null) {
             throw noEncontrada;
         }

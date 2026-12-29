@@ -1,4 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
+import { Schema as MongooseSchema, Types } from 'mongoose';
 
 // ---------- Subdocumento: cuántas personas del grupo tienen cada restricción ----------
 
@@ -50,6 +51,13 @@ function restriccionesVacias() {
     collection: 'confirmaciones',
 })
 export class Confirmacion {
+    @Prop({
+        type: MongooseSchema.Types.ObjectId,
+        ref: 'Boda',
+        required: true,
+    })
+    bodaId: Types.ObjectId;
+
     @Prop({
         required: true,
         minLength: 2,
@@ -111,9 +119,10 @@ export class Confirmacion {
 
 export const ConfirmacionSchema = SchemaFactory.createForClass(Confirmacion);
 
-// Red de seguridad: Mongo nunca guarda dos confirmaciones con el mismo nombre + teléfono
+// Red de seguridad: en una MISMA boda, Mongo nunca guarda dos confirmaciones con el mismo nombre + teléfono.
+// Como bodaId va primero, este índice también sirve para buscar rápido todas las confirmaciones de una boda.
 ConfirmacionSchema.index(
-    { nombreNormalizado: 1, telefono: 1 },
+    { bodaId: 1, nombreNormalizado: 1, telefono: 1 },
     { unique: true },
 );
 

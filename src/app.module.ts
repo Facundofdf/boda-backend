@@ -3,12 +3,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller.js';
-import { AdminModule } from './admin/admin.module.js';
 import { AutenticacionModule } from './autenticacion/autenticacion.module.js';
 import { BodasModule } from './bodas/bodas.module.js';
 import { CancionesModule } from './canciones/canciones.module.js';
 import { LimiteSolicitudesGuard } from './common/guards/limite-solicitudes.guard.js';
 import { ConfirmacionesModule } from './confirmaciones/confirmaciones.module.js';
+import { GestionModule } from './gestion/gestion.module.js';
 
 /**
  * Arma la configuración de la conexión a Mongo.
@@ -37,7 +37,7 @@ function configurarMongo(config: ConfigService) {
     CancionesModule,
     ConfirmacionesModule,
     AutenticacionModule,
-    AdminModule,
+    GestionModule,
     BodasModule,
   ],
   controllers: [AppController],
