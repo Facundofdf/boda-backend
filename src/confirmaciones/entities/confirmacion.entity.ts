@@ -1,5 +1,6 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 
+// ---------- Subdocumento: cuántas personas del grupo tienen cada restricción ----------
 
 @Schema({ _id: false })
 export class Restricciones {
@@ -36,39 +37,48 @@ export class Restricciones {
 
 export const RestriccionesSchema = SchemaFactory.createForClass(Restricciones);
 
-@Schema({ 
+/** Valor inicial de las restricciones: un objeto vacío (Mongoose completa cada contador con su default: 0) */
+function restriccionesVacias() {
+    return {};
+}
+
+// ---------- Documento principal ----------
+
+@Schema({
     timestamps: true,
     versionKey: false,
-    collection: 'confirmaciones'    
+    collection: 'confirmaciones',
 })
 export class Confirmacion {
     @Prop({
         required: true,
         minLength: 2,
         maxLength: 50,
-        trim: true
+        trim: true,
     })
     nombre: string;
 
     @Prop({
         maxLength: 60,
-        trim: true
+        trim: true,
     })
     apellidoOGrupo?: string;
 
+    // Ya llega normalizado desde el DTO: 549 + 10 dígitos
     @Prop({
         required: true,
-        match: /^549\d{10}$/
+        match: /^549\d{10}$/,
     })
     telefono: string;
 
+    // Uso interno: para detectar duplicados. No se devuelve en las respuestas (ver quitarNombreNormalizado)
     @Prop({
         required: true,
     })
     nombreNormalizado: string;
 
     @Prop({
-        required: true
+        required: true,
     })
     asiste: boolean;
 
@@ -79,9 +89,10 @@ export class Confirmacion {
     })
     cantidadPersonas: number;
 
+    // Es una función (y no un {} directo) para que cada confirmación tenga SU propio objeto
     @Prop({
         type: RestriccionesSchema,
-        default: () => ({})
+        default: restriccionesVacias,
     })
     restricciones: Restricciones;
 
@@ -100,11 +111,23 @@ export class Confirmacion {
 
 export const ConfirmacionSchema = SchemaFactory.createForClass(Confirmacion);
 
-ConfirmacionSchema.index({ nombreNormalizado: 1, telefono: 1}, { unique: true});
+// Red de seguridad: Mongo nunca guarda dos confirmaciones con el mismo nombre + teléfono
+ConfirmacionSchema.index(
+    { nombreNormalizado: 1, telefono: 1 },
+    { unique: true },
+);
+
+/**
+ * Se ejecuta cada vez que una confirmación se convierte en JSON (por ejemplo, al responder).
+ * Arma una copia de los datos SIN el campo interno nombreNormalizado.
+ */
+function quitarNombreNormalizado(_documento: unknown, resultado: object) {
+    const copia: Record<string, unknown> = {};
+    Object.assign(copia, resultado); // copia todos los campos
+    delete copia.nombreNormalizado; // y le saca el campo interno
+    return copia;
+}
 
 ConfirmacionSchema.set('toJSON', {
-    transform: (_documento, resultado) => {
-    const { nombreNormalizado: _interno, ...publico } = resultado;
-    return publico;
-    }
+    transform: quitarNombreNormalizado,
 });
