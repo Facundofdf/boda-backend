@@ -1,4 +1,4 @@
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import {
     COLORES_POR_DEFECTO,
     MENSAJE_RECORDATORIO_POR_DEFECTO,
@@ -14,7 +14,45 @@ export enum EstadoBoda {
     FINALIZADA = 'finalizada',
 }
 
-//=============== NOVIOS ===============
+// =====================================================================
+// Funciones para los "default"
+// Se usan funciones (y no un valor directo) para que cada boda reciba
+// SUS PROPIOS objetos y listas, y no compartan el mismo con otras bodas.
+// =====================================================================
+
+/** Un subdocumento vacío: Mongoose le aplica los default de adentro (ej. todas las secciones en true) */
+function objetoVacio() {
+    return {};
+}
+
+/** Una lista vacía (para las fotos) */
+function listaVacia() {
+    return [];
+}
+
+/** Una copia de la paleta genérica */
+function copiarPaletaPorDefecto() {
+    const paleta: string[] = [];
+    for (const color of PALETA_POR_DEFECTO) {
+        paleta.push(color);
+    }
+    return paleta;
+}
+
+/** Una copia de los tips genéricos (tip por tip) */
+function copiarTipsPorDefecto() {
+    const tips: { titulo: string; texto: string }[] = [];
+    for (const tip of TIPS_POR_DEFECTO) {
+        const copia = {
+            titulo: tip.titulo,
+            texto: tip.texto,
+        };
+        tips.push(copia);
+    }
+    return tips;
+}
+
+// =============== NOVIOS ===============
 
 @Schema({ _id: false })
 export class Novios {
@@ -26,16 +64,17 @@ export class Novios {
 }
 export const NoviosSchema = SchemaFactory.createForClass(Novios);
 
-//=============== EVENTO ===============
+// =============== EVENTO ===============
 
 @Schema({ _id: false })
 export class Evento {
     @Prop({ required: true })
-    fecha: Date; // dia y hora de la ceremonia
+    fecha: Date; // día y hora de la ceremonia
 }
 export const EventoSchema = SchemaFactory.createForClass(Evento);
 
-//=============== CEREMONIA ===============
+// =============== CEREMONIA ===============
+// Los máximos son los mismos que en el DTO (CeremoniaDto)
 
 @Schema({ _id: false })
 export class Ceremonia {
@@ -45,59 +84,57 @@ export class Ceremonia {
     @Prop({ maxLength: 60, trim: true })
     barrio?: string;
 
-    @Prop({ maxLength: 60, trim: true })
+    @Prop({ maxLength: 120, trim: true })
     direccion?: string;
 
-    @Prop({ maxLength: 200, trim: true })
+    @Prop({ maxLength: 1000, trim: true })
     mapaEmbedUrl?: string;
 
-    @Prop({ maxLength: 200, trim: true })
+    @Prop({ maxLength: 500, trim: true })
     mapaLink?: string;
 }
 export const CeremoniaSchema = SchemaFactory.createForClass(Ceremonia);
 
-//=============== FOTO ===============
+// =============== FOTO ===============
 
 @Schema({ _id: false })
 export class Foto {
     @Prop({ required: true, trim: true })
-    publicId: string; // id de la imagen en cloudinary
+    publicId: string; // id de la imagen en Cloudinary
 
     @Prop({ maxLength: 150, trim: true })
-    alt: string; // texto alternativo
+    alt?: string; // texto alternativo (opcional)
 }
 export const FotoSchema = SchemaFactory.createForClass(Foto);
 
-//=============== HISTORIA ===============
+// =============== HISTORIA ===============
 
 @Schema({ _id: false })
 export class Historia {
-    @Prop({ type: [FotoSchema], default: () => [] })
+    @Prop({ type: [FotoSchema], default: listaVacia })
     fotos: Foto[];
 }
 export const HistoriaSchema = SchemaFactory.createForClass(Historia);
 
-//=============== DRESSCODE ===============
+// =============== DRESS CODE ===============
 
 @Schema({ _id: false })
 export class DressCode {
     @Prop({ maxLength: 60, trim: true })
     estilo?: string;
 
-    @Prop({ type: [FotoSchema], default: () => []
-    })
+    @Prop({ type: [FotoSchema], default: listaVacia })
     ellas: Foto[];
 
-    @Prop({ type: [FotoSchema], default: () => []
-    })
+    @Prop({ type: [FotoSchema], default: listaVacia })
     ellos: Foto[];
 
-    @Prop({type: [String], default: () => [...PALETA_POR_DEFECTO] })
+    @Prop({ type: [String], default: copiarPaletaPorDefecto })
     paleta: string[];
 }
 export const DressCodeSchema = SchemaFactory.createForClass(DressCode);
 
-//=============== TIP ===============
+// =============== TIP ===============
 
 @Schema({ _id: false })
 export class Tip {
@@ -109,7 +146,7 @@ export class Tip {
 }
 export const TipSchema = SchemaFactory.createForClass(Tip);
 
-//=============== REGALOS ===============
+// =============== REGALOS ===============
 
 @Schema({ _id: false })
 export class Regalos {
@@ -127,69 +164,88 @@ export class Regalos {
 }
 export const RegalosSchema = SchemaFactory.createForClass(Regalos);
 
-//=============== ALBUM ===============
+// =============== ÁLBUM ===============
 
 @Schema({ _id: false })
 export class Album {
     @Prop({ maxLength: 500, trim: true })
-    url?: string; // de aca sale el QR y el boton abrir enlace
+    url?: string; // de acá sale el QR y el botón "Abrir enlace"
 }
 export const AlbumSchema = SchemaFactory.createForClass(Album);
 
-//=============== PLAZO DE CONFIRMACION ===============
+// =============== PLAZO DE CONFIRMACIÓN ===============
 
 @Schema({ _id: false })
 export class PlazoConfirmacion {
-    @Prop({})
-    fechaLimite?: Date; // sin fecha, se puede confirmar sin limite
+    @Prop()
+    fechaLimite?: Date; // sin fecha, se puede confirmar sin límite
 }
 export const PlazoConfirmacionSchema = SchemaFactory.createForClass(PlazoConfirmacion);
 
-//=============== RECORDATORIO ===============
+// =============== RECORDATORIO ===============
 
 @Schema({ _id: false })
 export class Recordatorio {
     @Prop({ maxLength: 500, trim: true, default: MENSAJE_RECORDATORIO_POR_DEFECTO })
-    mensaje: string; // de aca sale el QR y el boton abrir enlace
+    mensaje: string; // mensaje de WhatsApp que los novios mandan una semana antes
 }
 export const RecordatorioSchema = SchemaFactory.createForClass(Recordatorio);
 
-//=============== SECCIONES ===============
+// =============== SECCIONES ===============
 
 @Schema({ _id: false })
 export class Secciones {
-    @Prop({ default: true }) agenda: boolean;
-    @Prop({ default: true }) cuentaRegresiva: boolean;
-    @Prop({ default: true }) ceremonia: boolean;
-    @Prop({ default: true }) historia: boolean;
-    @Prop({ default: true }) musica: boolean;
-    @Prop({ default: true }) dressCode: boolean;
-    @Prop({ default: true }) tips: boolean;
-    @Prop({ default: true }) regalos: boolean;
-    @Prop({ default: true }) fotos: boolean;
-    @Prop({ default: true }) confirmar: boolean;
+    @Prop({ default: true })
+    agenda: boolean;
+
+    @Prop({ default: true })
+    cuentaRegresiva: boolean;
+
+    @Prop({ default: true })
+    ceremonia: boolean;
+
+    @Prop({ default: true })
+    historia: boolean;
+
+    @Prop({ default: true })
+    musica: boolean;
+
+    @Prop({ default: true })
+    dressCode: boolean;
+
+    @Prop({ default: true })
+    tips: boolean;
+
+    @Prop({ default: true })
+    regalos: boolean;
+
+    @Prop({ default: true })
+    fotos: boolean;
+
+    @Prop({ default: true })
+    confirmar: boolean;
 }
 export const SeccionesSchema = SchemaFactory.createForClass(Secciones);
 
-//=============== COLORES ===============
+// =============== COLORES ===============
 
 @Schema({ _id: false })
 export class Colores {
     @Prop({ match: FORMATO_COLOR, default: COLORES_POR_DEFECTO.fondo })
     fondo: string;
 
-    @Prop({ match: FORMATO_COLOR, default: COLORES_POR_DEFECTO.texto})
+    @Prop({ match: FORMATO_COLOR, default: COLORES_POR_DEFECTO.texto })
     texto: string;
 
-    @Prop({ match: FORMATO_COLOR, default: COLORES_POR_DEFECTO.acento})
+    @Prop({ match: FORMATO_COLOR, default: COLORES_POR_DEFECTO.acento })
     acento: string;
 
-    @Prop({ match: FORMATO_COLOR, default: COLORES_POR_DEFECTO.suave})
+    @Prop({ match: FORMATO_COLOR, default: COLORES_POR_DEFECTO.suave })
     suave: string;
 }
 export const ColoresSchema = SchemaFactory.createForClass(Colores);
 
-//=============== BODA (la clase principal) ===============
+// =============== BODA (la clase principal) ===============
 
 @Schema({ timestamps: true, versionKey: false, collection: 'bodas' })
 export class Boda {
@@ -201,7 +257,7 @@ export class Boda {
         trim: true,
         minLength: 3,
         maxLength: 60,
-        match: FORMATO_SLUG
+        match: FORMATO_SLUG,
     })
     slug: string;
 
@@ -218,37 +274,35 @@ export class Boda {
     @Prop({ maxLength: 150, trim: true })
     frase?: string;
 
-    // El resto arranca vacío o con lo genérico. default: () => ({}) crea el subdocumento
-    // y Mongoose le aplica los default de adentro (ej. todas las secciones en true)
-    @Prop({ type: CeremoniaSchema, default: () => ({}) })
+    // El resto arranca vacío o con lo genérico
+    @Prop({ type: CeremoniaSchema, default: objetoVacio })
     ceremonia: Ceremonia;
 
-    @Prop({ type: HistoriaSchema, default: () => ({}) })
+    @Prop({ type: HistoriaSchema, default: objetoVacio })
     historia: Historia;
 
-    @Prop({ type: DressCodeSchema, default: () => ({}) })
+    @Prop({ type: DressCodeSchema, default: objetoVacio })
     dressCode: DressCode;
 
-    // Copia de cada tip: si no, todas las bodas compartirían los mismos objetos
-    @Prop({ type: [TipSchema], default: () => TIPS_POR_DEFECTO.map((tip) => ({ ...tip })) })
+    @Prop({ type: [TipSchema], default: copiarTipsPorDefecto })
     tips: Tip[];
 
-    @Prop({ type: RegalosSchema, default: () => ({}) })
+    @Prop({ type: RegalosSchema, default: objetoVacio })
     regalos: Regalos;
 
-    @Prop({ type: AlbumSchema, default: () => ({}) })
+    @Prop({ type: AlbumSchema, default: objetoVacio })
     album: Album;
 
-    @Prop({ type: PlazoConfirmacionSchema, default: () => ({}) })
+    @Prop({ type: PlazoConfirmacionSchema, default: objetoVacio })
     confirmacion: PlazoConfirmacion;
 
-    @Prop({ type: RecordatorioSchema, default: () => ({}) })
+    @Prop({ type: RecordatorioSchema, default: objetoVacio })
     recordatorio: Recordatorio;
 
-    @Prop({ type: SeccionesSchema, default: () => ({}) })
+    @Prop({ type: SeccionesSchema, default: objetoVacio })
     secciones: Secciones;
 
-    @Prop({ type: ColoresSchema, default: () => ({}) })
+    @Prop({ type: ColoresSchema, default: objetoVacio })
     colores: Colores;
 }
 

@@ -2,8 +2,9 @@ import { Type } from 'class-transformer';
 import { IsDefined, IsString, Matches, MaxLength, MinLength, ValidateNested } from 'class-validator';
 import { Recortar } from '../../common/decorators/recortar.decorator.js';
 import { FORMATO_SLUG } from '../formatos.js';
-import { EventoDto, NoviosDto } from './subdocumentos.dto.js';
+import { EventoDto, NoviosDto, tipoEvento, tipoNovios } from './subdocumentos.dto.js';
 
+/** Alta de una boda (solo superadmin). El resto de la configuración arranca con los valores por defecto */
 export class CrearBodaDto {
     @Recortar()
     @IsString({ message: 'El slug debe ser un texto' })
@@ -14,11 +15,11 @@ export class CrearBodaDto {
 
     @IsDefined({ message: 'Faltan los nombres de los novios' })
     @ValidateNested()
-    @Type(() => NoviosDto)
+    @Type(tipoNovios)
     novios: NoviosDto;
 
-    @IsDefined({ message: 'Falta la fecha del evento '})
+    @IsDefined({ message: 'Falta la fecha del evento' })
     @ValidateNested()
-    @Type(() => EventoDto)
+    @Type(tipoEvento)
     evento: EventoDto;
 }

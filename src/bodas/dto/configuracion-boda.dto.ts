@@ -1,5 +1,13 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsDefined, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
+import {
+    ArrayMaxSize,
+    IsArray,
+    IsDefined,
+    IsOptional,
+    IsString,
+    MaxLength,
+    ValidateNested,
+} from 'class-validator';
 import { Recortar } from '../../common/decorators/recortar.decorator.js';
 import {
     AlbumDto,
@@ -14,6 +22,18 @@ import {
     RegalosDto,
     SeccionesDto,
     TipDto,
+    tipoAlbum,
+    tipoCeremonia,
+    tipoColores,
+    tipoDressCode,
+    tipoEvento,
+    tipoHistoria,
+    tipoNovios,
+    tipoPlazoConfirmacion,
+    tipoRecordatorio,
+    tipoRegalos,
+    tipoSecciones,
+    tipoTip,
 } from './subdocumentos.dto.js';
 
 /**
@@ -24,12 +44,12 @@ import {
 export class ConfiguracionBodaDto {
     @IsDefined()
     @ValidateNested()
-    @Type(() => NoviosDto)
+    @Type(tipoNovios)
     novios: NoviosDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => EventoDto)
+    @Type(tipoEvento)
     evento: EventoDto;
 
     @Recortar()
@@ -40,52 +60,52 @@ export class ConfiguracionBodaDto {
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => CeremoniaDto)
+    @Type(tipoCeremonia)
     ceremonia: CeremoniaDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => HistoriaDto)
+    @Type(tipoHistoria)
     historia: HistoriaDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => DressCodeDto)
+    @Type(tipoDressCode)
     dressCode: DressCodeDto;
 
     @IsArray()
     @ArrayMaxSize(10, { message: 'Como máximo 10 tips' })
     @ValidateNested({ each: true })
-    @Type(() => TipDto)
+    @Type(tipoTip)
     tips: TipDto[];
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => RegalosDto)
+    @Type(tipoRegalos)
     regalos: RegalosDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => AlbumDto)
+    @Type(tipoAlbum)
     album: AlbumDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => PlazoConfirmacionDto)
+    @Type(tipoPlazoConfirmacion)
     confirmacion: PlazoConfirmacionDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => RecordatorioDto)
+    @Type(tipoRecordatorio)
     recordatorio: RecordatorioDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => SeccionesDto)
+    @Type(tipoSecciones)
     secciones: SeccionesDto;
 
     @IsDefined()
     @ValidateNested()
-    @Type(() => ColoresDto)
+    @Type(tipoColores)
     colores: ColoresDto;
 }

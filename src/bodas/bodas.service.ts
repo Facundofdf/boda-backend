@@ -9,36 +9,54 @@ import { Boda, EstadoBoda } from './entities/boda.entity.js';
 @Injectable()
 export class BodasService {
     constructor(
-        @InjectModel(Boda.name) private readonly bodaModel: Model<Boda>
+        @InjectModel(Boda.name) private readonly bodaModel: Model<Boda>,
     ) { }
 
     /** Superadmin: alta de una boda (en borrador, con los valores por defecto que pone Mongoose) */
     async crear(dto: CrearBodaDto) {
-        const existe = await this.bodaModel.exists({ slug: dto.slug });
-        if (existe) throw this.errorSlugEnUso(dto.slug);
+        const filtro = {
+            slug: dto.slug,
+        };
+        const existe = await this.bodaModel.exists(filtro);
+        if (existe !== null) {
+            throw this.errorSlugEnUso(dto.slug);
+        }
 
-        return await this.guardarNueva(dto);
+        const nueva = await this.guardarNueva(dto);
+        return nueva;
     }
 
     /** Invitación pública: solo bodas activas. Sin el mensaje de recordatorio (es interno de los novios) */
-    public async buscarActivaPorSlug(slug: string) {
-        const boda = await this.bodaModel
-            .findOne({ slug: slug.toLocaleLowerCase(), estado: EstadoBoda.ACTIVA })
-            .select('-recordatorio');
+    async buscarActivaPorSlug(slug: string) {
+        const filtro = {
+            slug: slug.toLowerCase(),
+            estado: EstadoBoda.ACTIVA,
+        };
 
-        if (!boda) {
+        const consulta = this.bodaModel.findOne(filtro);
+        consulta.select('-recordatorio'); // el "-" significa "todo menos este campo"
+        const boda = await consulta;
+
+        if (boda === null) {
             throw new ErrorApi(HttpStatus.NOT_FOUND, 'NO_ENCONTRADO', 'Esta invitación no está disponible.');
         }
+
         return boda;
     }
 
     /** Gestión: la boda completa (lo usa el GET de los novios y el superadmin) */
     async buscarPorIdOFallar(id: string) {
         const noEncontrada = new ErrorApi(HttpStatus.NOT_FOUND, 'NO_ENCONTRADO', 'No se encontró la boda.');
-        if (!isValidObjectId(id)) throw noEncontrada;
+
+        if (!isValidObjectId(id)) {
+            throw noEncontrada;
+        }
 
         const boda = await this.bodaModel.findById(id);
-        if (!boda) throw noEncontrada;
+        if (boda === null) {
+            throw noEncontrada;
+        }
+
         return boda;
     }
 
@@ -55,20 +73,25 @@ export class BodasService {
     /** Crea la boda. Si dos altas con el mismo slug llegan juntas, la segunda choca con el índice único (11000) */
     private async guardarNueva(dto: CrearBodaDto) {
         try {
-            return await this.bodaModel.create(dto);
+            const nueva = await this.bodaModel.create(dto);
+            return nueva;
         } catch (error) {
-            if ((error as { code?: number }).code === 11000) {
+            // En un catch, TypeScript no sabe qué tipo de error llegó: lo tratamos como algo que puede tener "code"
+            const errorDeMongo = error as { code?: number };
+
+            if (errorDeMongo.code === 11000) {
                 throw this.errorSlugEnUso(dto.slug);
             }
+
             throw error;
         }
     }
-
 
     private errorSlugEnUso(slug: string) {
         return new ErrorApi(
             HttpStatus.CONFLICT,
             'CONFLICTO',
-            `Ya existe una boda con la dirección "${slug}".`);
+            `Ya existe una boda con la dirección "${slug}".`,
+        );
     }
 }
