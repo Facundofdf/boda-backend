@@ -9,7 +9,7 @@ import { RolesGuard } from '../common/guards/roles.guard.js';
 import { Rol } from '../usuarios/entities/usuario.entity.js';
 
 @UseGuards(AuthGuard, RolesGuard)
-@Roles(Rol.SUPERADMIN)
+@Roles([Rol.SUPERADMIN])
 @Controller('admin')
 export class AdminController {
     constructor(
